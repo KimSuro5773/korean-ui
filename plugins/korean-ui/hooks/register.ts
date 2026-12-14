@@ -11,6 +11,7 @@ import {
   restrictTo,
   sourcesOf,
   statusText,
+  translatedListText,
   unseenStored,
   withoutFailures,
   withoutSources,
@@ -493,6 +494,7 @@ function showProgress($: EngineInterface, text: string | undefined): void {
 // 번역문이 없는 문구를 Haiku로 번역해서 사용자 번역 사전에 저장하고, 결과를 요약한 문장을 돌려줍니다.
 // 다른 세션이 저장한 번역을 쓰도록 시작할 때 사전을 다시 읽고, 끝나면 결과와 관계없이 메뉴를 다시 그리게 합니다.
 // 3번 이상 실패한 문구는 보내지 않고, 건너뛴 수를 결과 끝에 알려 줍니다.
+// 저장한 번역은 요약 문장 아래에 제공자별로 묶어 모두 보여 줍니다. 중간에 멈춰도 그때까지 저장한 번역은 보여 줍니다.
 // 번역하는 동안 묶음 하나를 처리할 때마다 처리한 문구 수를 상태 줄에 표시하고, 끝나면 지웁니다.
 // only가 있으면 그 원문만 번역하고, 다른 플러그인 번역 안내와 건너뛴 문구 안내는 붙이지 않습니다.
 async function runTranslate($: EngineInterface, state: State, only?: SourceSet): Promise<string> {
@@ -516,6 +518,7 @@ async function runTranslate($: EngineInterface, state: State, only?: SourceSet):
     }
     const counts: Counts = { commands: 0, config: 0, failed: 0, newlySkipped: 0 }
     const failed: FailedItem[] = []
+    const translated: Dictionary = { commands: {}, config: {} }
     const total = pending.commands.length + pending.config.length
     let done = 0
     showProgress($, MESSAGES.progress(done, total))
@@ -525,10 +528,14 @@ async function runTranslate($: EngineInterface, state: State, only?: SourceSet):
           version,
           save: async (accepted) => {
             await saveTranslations($, loaded, kind, accepted)
+            Object.assign(translated[kind], accepted)
             return Object.keys(accepted).length
           },
         })
-        if (outcome.stopped !== undefined) return `${summaryText(counts)} ${outcome.stopped}${failedListText(failed)}${tail}`
+        if (outcome.stopped !== undefined) {
+          const head = `${summaryText(counts)} ${outcome.stopped}`
+          return withList(head, translatedListText(state.seen, translated), `${failedListText(failed)}${tail}`)
+        }
         counts[kind] += outcome.saved
         counts.failed += outcome.failed.length
         counts.newlySkipped += outcome.failed.filter((item) => item.newlySkipped === true).length
@@ -537,12 +544,18 @@ async function runTranslate($: EngineInterface, state: State, only?: SourceSet):
         showProgress($, MESSAGES.progress(done, total))
       }
     }
-    return `${withHint(summaryText(counts))}${failedListText(failed)}${tail}`
+    return withList(withHint(summaryText(counts)), translatedListText(state.seen, translated), `${failedListText(failed)}${tail}`)
   } finally {
     showProgress($, undefined)
     $.ui.invalidate('command.describe')
     $.ui.invalidate('config.describe')
   }
+}
+
+// 요약 문장 뒤에 번역한 문구 목록과 나머지 안내(실패한 문구, 건너뛴 문구)를 차례로 붙입니다.
+// 목록 뒤에 안내가 이어지면 빈 줄을 하나 두어, 마크다운으로 그릴 때 안내가 목록의 마지막 항목에 붙지 않게 합니다.
+function withList(head: string, list: string, rest: string): string {
+  return list !== '' && rest !== '' ? `${head}${list}\n${rest}` : `${head}${list}${rest}`
 }
 
 // translateBatch가 번역문을 어떻게 요청하고 저장할지 정하는 값입니다.

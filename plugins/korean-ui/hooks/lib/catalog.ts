@@ -177,3 +177,32 @@ export function statusText(
   if (unseen > 0) lines.push('', MESSAGES.statusUnseen(unseen))
   return lines.join('\n')
 }
+
+// 이번 실행에서 저장한 번역을 제공자별로 묶어 '- 이름: 번역문'으로 한 줄씩 보여 주는 글을 만듭니다.
+// 제공자는 providersOf와 같은 순서로 두고, 묶음 안에서는 명령어 설명을 먼저, 설정 항목을 나중에 두며 각각 이름순으로 정렬합니다.
+// 여러 제공자가 쓰는 원문은 각 제공자 묶음에 모두 넣습니다. 저장한 번역이 없으면 빈 문자열을 돌려줍니다.
+// 결과는 마크다운으로 그려지므로, 묶음 사이에 빈 줄을 두어 다음 제공자 이름이 앞 묶음의 마지막 항목에 붙지 않게 합니다.
+export function translatedListText(seen: Seen, translated: Dictionary): string {
+  const groups = new Map<string, string[]>()
+  for (const kind of KINDS) {
+    const rows: { names: string; text: string; providers: Set<string> }[] = []
+    for (const [source, text] of Object.entries(translated[kind])) {
+      const entry = seen[kind].get(source)
+      if (entry === undefined) continue
+      rows.push({ names: [...entry.names].sort().join(', '), text, providers: entry.providers })
+    }
+    rows.sort((a, b) => (a.names < b.names ? -1 : a.names > b.names ? 1 : 0))
+    for (const row of rows) {
+      for (const provider of row.providers) {
+        const lines = groups.get(provider) ?? []
+        lines.push(`- ${row.names}: ${row.text}`)
+        groups.set(provider, lines)
+      }
+    }
+  }
+  const blocks = providersOf(seen).flatMap((provider) => {
+    const lines = groups.get(provider)
+    return lines === undefined ? [] : [[provider, ...lines].join('\n')]
+  })
+  return blocks.length === 0 ? '' : `\n\n${blocks.join('\n\n')}`
+}
