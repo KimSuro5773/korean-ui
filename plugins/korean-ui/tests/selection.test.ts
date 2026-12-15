@@ -122,19 +122,11 @@ test('displayName은 이름이 없으면 원문의 앞 30자를 씁니다', () =
   expect(displayName({ kind: 'commands', source: 'x'.repeat(40), names: [], providers: [] })).toBe('x'.repeat(30))
 })
 
-test('requestResultText는 바뀐 문구를 20줄까지 보여 주고 그대로인 수와 실패한 수를 알려 줍니다', () => {
-  expect(
-    requestResultText(
-      { commands: 2, config: 0 },
-      [
-        { name: '/a', before: '가', after: '나' },
-        { name: '/b', after: '다' },
-      ],
-      0,
-      0,
-    ),
-  ).toBe('요청에 따라 명령어 설명 2개, 설정 항목 0개를 번역했습니다.\n- /a: 가 → 나\n- /b: 다')
-  const many = Array.from({ length: 22 }, (_, i) => ({ name: `/c${i}`, after: '번역' }))
+test('requestResultText는 바뀐 문구의 이름을 20줄까지 보여 주고 그대로인 수와 실패한 수를 알려 줍니다', () => {
+  expect(requestResultText({ commands: 1, config: 2 }, ['/a', 'sample', 'sample'], 0, 0)).toBe(
+    '요청에 따라 명령어 설명 1개, 설정 항목 2개를 번역했습니다.\n- /a\n- sample',
+  )
+  const many = Array.from({ length: 22 }, (_, i) => `/c${i}`)
   const text = requestResultText({ commands: 22, config: 0 }, many, 1, 2)
   expect(text.split('\n')[0]).toBe(
     '요청에 따라 명령어 설명 22개, 설정 항목 0개를 번역했습니다. 번역문이 그대로인 문구 1개는 저장하지 않았습니다. 실패한 2개는 바꾸지 않았습니다.',

@@ -46,7 +46,7 @@ test('미번역 기본 항목을 번역해서 저장하고 요약을 표시합�
   const world = setupWorld(on, { replies: [answer({ '1': CLEAR_KO })] })
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   const result = await run($)
-  expect(result.text).toBe(`명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear: ${CLEAR_KO}`)
+  expect(result.text).toBe(`명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear`)
   expect(world.saved.get('dictionary')).toEqual({ commands: { [CLEAR_EN]: CLEAR_KO }, config: {} })
   expect(world.prompts[0]).toContain(CLEAR_EN)
   expect((await describeCommand($, CLEAR_EN, BUILTIN, 'clear')).description).toBe(CLEAR_KO)
@@ -55,7 +55,7 @@ test('미번역 기본 항목을 번역해서 저장하고 요약을 표시합�
 test('/config 기본 항목도 번역합니다', async ($, on) => {
   setupWorld(on, { replies: [answer({ '1': '시험용 설정' })] })
   await describeConfig($, 'Sample setting', BUILTIN, 'sample')
-  expect((await run($)).text).toBe(`명령어 설명 0개, 설정 항목 1개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- sample: 시험용 설정`)
+  expect((await run($)).text).toBe(`명령어 설명 0개, 설정 항목 1개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- sample`)
   expect((await describeConfig($, 'Sample setting', BUILTIN, 'sample')).label).toBe('시험용 설정')
 })
 
@@ -113,7 +113,7 @@ test('번역한 문구를 제공자별로 묶어서 결과에 모두 표시합�
   await describeCommand($, OTHER_EN, OTHER, 'deploy')
   await describeConfig($, 'Sample setting', BUILTIN, 'sample')
   expect((await run($)).text).toBe(
-    `명령어 설명 2개, 설정 항목 1개를 번역했습니다.\n\nclaude-code\n- /clear: ${CLEAR_KO}\n- sample: 시험용 설정\n\nother-plugin\n- /deploy: ${OTHER_KO}`,
+    '명령어 설명 2개, 설정 항목 1개를 번역했습니다.\n\nclaude-code\n- /clear\n- sample\n\nother-plugin\n- /deploy',
   )
 })
 
@@ -127,7 +127,7 @@ test('Haiku 호출이 실패하면 중단하고, 앞에서 저장한 번역은 �
   expect(head).toBe(`명령어 설명 50개, 설정 항목 0개를 번역했습니다. ${MESSAGES.modelFailed('API 오류(상태 코드 529)')}`)
   expect(list.startsWith('claude-code\n')).toBe(true)
   expect(list.split('\n').filter((line) => line.startsWith('- ')).length).toBe(50)
-  expect(list).toContain('- /cmd0: 명령어 01')
+  expect(list).toContain('- /cmd0\n')
   expect(list).not.toContain('/cmd50')
   const saved = world.saved.get('dictionary') as { commands: Record<string, string> }
   expect(Object.keys(saved.commands).length).toBe(50)
@@ -155,7 +155,7 @@ test('일부만 실패하면 실패한 문구만 보여 줍니다', async ($, on
   await describeCommand($, 'Exit the CLI', BUILTIN, 'exit')
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   expect((await run($)).text).toBe(
-    `명령어 설명 1개, 설정 항목 0개를 번역했습니다. 실패한 1개는 다음에 실행할 때 다시 번역합니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /exit: CLI를 종료합니다\n${failedListText([{ source: CLEAR_EN, reason: { code: 'missing' } }])}`,
+    `명령어 설명 1개, 설정 항목 0개를 번역했습니다. 실패한 1개는 다음에 실행할 때 다시 번역합니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /exit\n${failedListText([{ source: CLEAR_EN, reason: { code: 'missing' } }])}`,
   )
   expect(world.saved.get('dictionary')).toEqual({ commands: { 'Exit the CLI': 'CLI를 종료합니다' }, config: {} })
 })
@@ -195,7 +195,7 @@ test('번역 결과를 저장하지 못하면 중단하고 원인을 표시합�
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   const text = (await run($)).text
   expect(text).toContain('번역 결과를 저장하지 못해서 번역을 중단했습니다.')
-  expect(text).not.toContain(CLEAR_KO)
+  expect(text).not.toContain('- /clear')
 })
 
 test('같은 문구가 3번 실패하면 다음 실행부터 Haiku에게 보내지 않습니다', async ($, on) => {
@@ -288,7 +288,7 @@ test('이미 건너뛴 문구가 있으면 결과 끝에 알려 줍니다', asyn
   await describeCommand($, 'Skipped command', BUILTIN, 'skipped')
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   expect((await run($)).text).toBe(
-    `명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear: ${CLEAR_KO}\n${skippedText(1)}`,
+    `명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear\n${skippedText(1)}`,
   )
 })
 

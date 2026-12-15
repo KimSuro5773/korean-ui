@@ -120,27 +120,24 @@ export function confirmQuestion(targets: readonly Candidate[]): string {
   return `기존 번역 ${revised}개를 다시 번역하고, 미번역 문구 ${fresh}개를 번역합니다: ${names}. 진행할까요?`
 }
 
-// 요청으로 바뀐 문구 하나입니다. before는 바꾸기 전의 번역문이고, 번역문이 없던 문구이면 넣지 않습니다.
-export type Change = { name: string; before?: string; after: string }
-
 const CHANGE_PREVIEW = 20
 
 // 자유 요청의 실행 결과를 보여 줄 글을 만듭니다. 첫 줄에 번역한 수, 번역문이 그대로여서 저장하지 않은 수, 실패한 수를 알리고,
-// 그 아래에 바뀐 문구를 20줄까지 '이름: 이전 → 이후'(새로 번역한 문구는 '이름: 번역문')로 보여 줍니다.
+// 그 아래에 바뀐 문구의 이름을 20줄까지 보여 줍니다. 같은 이름은 한 번만 넣습니다.
+// 중간에 멈췄으면 stopped에 받은 안내를 첫 줄 끝에 붙입니다.
 export function requestResultText(
   counts: Readonly<Record<Kind, number>>,
-  changes: readonly Change[],
+  changed: readonly string[],
   unchanged: number,
   failed: number,
+  stopped?: string,
 ): string {
   let head = `요청에 따라 명령어 설명 ${counts.commands}개, 설정 항목 ${counts.config}개를 번역했습니다.`
   if (unchanged > 0) head += ` 번역문이 그대로인 문구 ${unchanged}개는 저장하지 않았습니다.`
   if (failed > 0) head += ` 실패한 ${failed}개는 바꾸지 않았습니다.`
-  const lines = changes
-    .slice(0, CHANGE_PREVIEW)
-    .map((change) =>
-      change.before === undefined ? `- ${change.name}: ${change.after}` : `- ${change.name}: ${change.before} → ${change.after}`,
-    )
-  if (changes.length > CHANGE_PREVIEW) lines.push(`- 외 ${changes.length - CHANGE_PREVIEW}개`)
+  if (stopped !== undefined) head += ` ${stopped}`
+  const names = [...new Set(changed)]
+  const lines = names.slice(0, CHANGE_PREVIEW).map((name) => `- ${name}`)
+  if (names.length > CHANGE_PREVIEW) lines.push(`- 외 ${names.length - CHANGE_PREVIEW}개`)
   return [head, ...lines].join('\n')
 }

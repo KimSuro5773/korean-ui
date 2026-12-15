@@ -51,7 +51,7 @@ test('지우고 다시 번역을 고르면 지운 뒤 바로 번역합니다', a
   })
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   expect((await reset($)).text).toBe(
-    `${MESSAGES.resetDone(1, 0)}\n명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear: ${CLEAR_KO}`,
+    `${MESSAGES.resetDone(1, 0)}\n명령어 설명 1개, 설정 항목 0개를 번역했습니다. ${MESSAGES.othersHint}\n\nclaude-code\n- /clear`,
   )
   expect(world.saved.get('dictionary')).toEqual({ commands: { [CLEAR_EN]: CLEAR_KO }, config: {} })
 })
@@ -271,7 +271,7 @@ test('제공자를 지정하고 지우고 다시 번역을 고르면 그 제공�
   await describeCommand($, OTHER_EN, OTHER, 'deploy')
   await describeCommand($, CLEAR_EN, BUILTIN, 'clear')
   expect((await reset($, 'other-plugin')).text).toBe(
-    `${MESSAGES.resetDone(1, 0, 'other-plugin')}\n명령어 설명 1개, 설정 항목 0개를 번역했습니다.\n\nother-plugin\n- /deploy: ${OTHER_KO}`,
+    `${MESSAGES.resetDone(1, 0, 'other-plugin')}\n명령어 설명 1개, 설정 항목 0개를 번역했습니다.\n\nother-plugin\n- /deploy`,
   )
   expect(world.prompts.length).toBe(1)
   expect(world.prompts[0]).not.toContain(CLEAR_EN)

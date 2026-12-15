@@ -19,7 +19,6 @@ import {
 import { type PatternTable, emptyPatterns, parsePatterns } from './lib/patterns'
 import {
   type Candidate,
-  type Change,
   SELECTION_GUIDE,
   buildSelectionPrompt,
   candidatesOf,
@@ -494,7 +493,7 @@ function showProgress($: EngineInterface, text: string | undefined): void {
 // 번역문이 없는 문구를 Haiku로 번역해서 사용자 번역 사전에 저장하고, 결과를 요약한 문장을 돌려줍니다.
 // 다른 세션이 저장한 번역을 쓰도록 시작할 때 사전을 다시 읽고, 끝나면 결과와 관계없이 메뉴를 다시 그리게 합니다.
 // 3번 이상 실패한 문구는 보내지 않고, 건너뛴 수를 결과 끝에 알려 줍니다.
-// 저장한 번역은 요약 문장 아래에 제공자별로 묶어 모두 보여 줍니다. 중간에 멈춰도 그때까지 저장한 번역은 보여 줍니다.
+// 번역한 문구의 이름은 요약 문장 아래에 제공자별로 묶어 모두 보여 줍니다. 중간에 멈춰도 그때까지 저장한 문구의 이름은 보여 줍니다.
 // 번역하는 동안 묶음 하나를 처리할 때마다 처리한 문구 수를 상태 줄에 표시하고, 끝나면 지웁니다.
 // only가 있으면 그 원문만 번역하고, 다른 플러그인 번역 안내와 건너뛴 문구 안내는 붙이지 않습니다.
 async function runTranslate($: EngineInterface, state: State, only?: SourceSet): Promise<string> {
@@ -552,7 +551,7 @@ async function runTranslate($: EngineInterface, state: State, only?: SourceSet):
   }
 }
 
-// 요약 문장 뒤에 번역한 문구 목록과 나머지 안내(실패한 문구, 건너뛴 문구)를 차례로 붙입니다.
+// 요약 문장 뒤에 번역한 문구의 이름 목록과 나머지 안내(실패한 문구, 건너뛴 문구)를 차례로 붙입니다.
 // 목록 뒤에 안내가 이어지면 빈 줄을 하나 두어, 마크다운으로 그릴 때 안내가 목록의 마지막 항목에 붙지 않게 합니다.
 function withList(head: string, list: string, rest: string): string {
   return list !== '' && rest !== '' ? `${head}${list}\n${rest}` : `${head}${list}${rest}`
@@ -694,7 +693,7 @@ async function confirmRequest($: EngineInterface, targets: readonly Candidate[])
   }
 }
 
-// 고른 대상을 요청대로 번역해서 고친 번역에 저장하고, 바뀐 문구를 보여 줄 글을 돌려줍니다.
+// 고른 대상을 요청대로 번역해서 고친 번역에 저장하고, 바뀐 문구의 이름을 보여 줄 글을 돌려줍니다.
 // 지금 표시 중인 번역문과 같은 번역문은 저장하지 않습니다. 3번 실패한 기록은 읽지도 쓰지도 않습니다.
 async function translateTargets(
   $: EngineInterface,
@@ -704,7 +703,7 @@ async function translateTargets(
   targets: readonly Candidate[],
 ): Promise<string> {
   const counts: Record<Kind, number> = { commands: 0, config: 0 }
-  const changes: Change[] = []
+  const changedNames: string[] = []
   const failed: FailedItem[] = []
   let unchanged = 0
   let done = 0
@@ -722,15 +721,12 @@ async function translateTargets(
           if (changed.length === 0) return 0
           const fresh = Object.fromEntries(changed.map((item) => [item.source, accepted[item.source] ?? '']))
           await saveOverrides($, loaded, kind, fresh)
-          for (const item of changed) {
-            const before = item.current === undefined ? {} : { before: item.current }
-            changes.push({ name: displayName(item), ...before, after: fresh[item.source] ?? '' })
-          }
+          changedNames.push(...changed.map(displayName))
           return changed.length
         },
       })
       if (outcome.stopped !== undefined) {
-        return `${requestResultText(counts, changes, unchanged, failed.length)} ${outcome.stopped}${failedListText(failed)}`
+        return `${requestResultText(counts, changedNames, unchanged, failed.length, outcome.stopped)}${failedListText(failed)}`
       }
       counts[kind] += outcome.saved
       failed.push(...outcome.failed)
@@ -738,7 +734,7 @@ async function translateTargets(
       showProgress($, MESSAGES.progress(done, targets.length))
     }
   }
-  return `${requestResultText(counts, changes, unchanged, failed.length)}${failedListText(failed)}`
+  return `${requestResultText(counts, changedNames, unchanged, failed.length)}${failedListText(failed)}`
 }
 
 // 번역문을 사용자 번역 사전에 저장합니다. 다른 세션이 그사이 저장한 번역을 지우지 않도록, 저장하기 직전에 저장소를 다시 읽어 합칩니다.

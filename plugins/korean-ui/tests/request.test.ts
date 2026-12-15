@@ -44,7 +44,7 @@ test('대상이 모두 미번역이면 확인 없이 번역해서 고친 번역�
   const world = setupWorld(on, { replies: [pick('2'), answer({ '1': CLEAR_KO })] })
   await seeTwo($)
   expect((await request($, 'clear 명령어를 번역해 줘')).text).toBe(
-    requestResultText({ commands: 1, config: 0 }, [{ name: '/clear', after: CLEAR_KO }], 0, 0),
+    requestResultText({ commands: 1, config: 0 }, ['/clear'], 0, 0),
   )
   expect(world.questions).toEqual([])
   expect(world.saved.get('overrides')).toEqual({ commands: { [CLEAR_EN]: CLEAR_KO }, config: {} })
@@ -59,7 +59,7 @@ test('기존 번역을 바꾸는 요청은 확인을 받고, 지금 번역문과
   const world = setupWorld(on, { replies: [pick('1'), answer({ '1': HELP_SHORT })], askAnswer: proceed })
   await seeTwo($)
   expect((await request($, '/help 설명을 더 짧게 고쳐 줘')).text).toBe(
-    requestResultText({ commands: 1, config: 0 }, [{ name: '/help', before: HELP_KO, after: HELP_SHORT }], 0, 0),
+    requestResultText({ commands: 1, config: 0 }, ['/help'], 0, 0),
   )
   expect(world.questions).toEqual([confirmQuestion([HELP_TARGET])])
   expect(world.prompts[1]).toContain('사용자 요청: /help 설명을 더 짧게 고쳐 줘')
@@ -247,6 +247,20 @@ test('번역 호출이 중간에 실패하면 원인을 표시하고 진행 표�
   expect(world.statuses.at(-1)).toBeUndefined()
 })
 
+test('일부를 저장한 뒤 중단되면 중단 안내를 첫 줄에 쓰고, 그 아래에 저장한 문구의 이름을 보여 줍니다', async ($, on) => {
+  const ids = Array.from({ length: 51 }, (_, i) => String(i + 1))
+  setupWorld(on, {
+    replies: [pick(...ids), answer(Object.fromEntries(ids.slice(0, 50).map((id) => [id, `명령어 ${id}`]))), apiError(529)],
+  })
+  for (const id of ids) await describeCommand($, `Command ${id}`, BUILTIN, `cmd${id}`)
+  const lines = ((await request($, '모든 명령어를 번역해 줘')).text ?? '').split('\n')
+  expect(lines[0]).toBe(
+    `요청에 따라 명령어 설명 50개, 설정 항목 0개를 번역했습니다. ${MESSAGES.modelFailed('API 오류(상태 코드 529)')}`,
+  )
+  expect(lines[1]).toBe('- /cmd1')
+  expect(lines.at(-1)).toBe('- 외 30개')
+})
+
 test('고친 번역을 저장하지 못하면 중단하고 원인을 표시합니다', async ($, on) => {
   setupWorld(on, { replies: [pick('2'), answer({ '1': CLEAR_KO })], storeSetFailsFor: ['overrides'] })
   await seeTwo($)
@@ -257,7 +271,7 @@ test('/config 항목도 요청으로 번역해서 고친 번역에 저장합니�
   const world = setupWorld(on, { replies: [pick('1'), answer({ '1': '시험용 설정' })] })
   await $.config.describe({ key: 'sample', label: 'Sample setting', isHidden: false, provider: BUILTIN })
   expect((await request($, '설정 항목을 번역해 줘')).text).toBe(
-    requestResultText({ commands: 0, config: 1 }, [{ name: 'sample', after: '시험용 설정' }], 0, 0),
+    requestResultText({ commands: 0, config: 1 }, ['sample'], 0, 0),
   )
   expect(world.saved.get('overrides')).toEqual({ commands: {}, config: { 'Sample setting': '시험용 설정' } })
 })
